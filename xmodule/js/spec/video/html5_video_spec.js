@@ -371,6 +371,27 @@
             expect(state.videoPlayer.player.videoEl).not.toHaveAttr('poster');
         });
 
+        it('does not parse source URLs as HTML', function() {
+            var maliciousSource = 'http://example.com/video.mp4"></source>'
+                    + '<img class="xss-probe" src="x" onerror="window.html5VideoXss = true">',
+                sources;
+
+            state = jasmine.initializePlayer(
+                'video_html5.html',
+                {
+                    sources: [maliciousSource]
+                }
+            );
+
+            sources = state.videoPlayer.player.videoEl.find('source');
+            expect($('.xss-probe').length).toBe(0);
+            expect(state.videoPlayer.player.videoEl.children().not('source').length).toBe(0);
+            expect(sources.length).toBe(1);
+            expect(sources.attr('src').indexOf(maliciousSource + '?')).toBe(0);
+            expect(state.videoPlayer.player.video.textContent)
+                .toContain('This browser cannot play .mp4, .ogg, or .webm files.');
+        });
+
         it('native controls are used on  iPhone', function() {
             window.onTouchBasedDevice.and.returnValue(['iPhone']);
 
