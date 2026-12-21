@@ -57,32 +57,41 @@ HTML5Video.Player = (function() {
      *     }
      */
     function Player(el, config) {
-        let errorMessage, lastSource, sourceList;
+        let errorMessage, lastSource, sourceFragment;
 
-        // Create HTML markup for individual sources of the HTML5 <video> element.
-        sourceList = $.map(config.videoSources, function(source) {
-            return [
-                '<source ',
-                'src="', source,
-                // Following hack allows to open the same video twice
-                // https://code.google.com/p/chromium/issues/detail?id=31014
-                // Check whether the url already has a '?' inside, and if so,
-                // use '&' instead of '?' to prevent breaking the url's integrity.
-                (source.indexOf('?') === -1 ? '?' : '&'),
-                (new Date()).getTime(), '" />'
-            ].join('');
+        // Create individual <source> elements of the HTML5 <video> element.
+        // Source URLs are author-controlled, so they are only ever assigned as
+        // attribute values and never parsed as HTML.
+        sourceFragment = document.createDocumentFragment();
+        $.each(config.videoSources, function(index, source) {
+            const sourceEl = document.createElement('source');
+            sourceEl.setAttribute(
+                'src',
+                [
+                    source,
+                    // Following hack allows to open the same video twice
+                    // https://code.google.com/p/chromium/issues/detail?id=31014
+                    // Check whether the url already has a '?' inside, and if so,
+                    // use '&' instead of '?' to prevent breaking the url's integrity.
+                    (source.indexOf('?') === -1 ? '?' : '&'),
+                    (new Date()).getTime()
+                ].join('')
+            );
+            sourceFragment.appendChild(sourceEl);
         });
 
         // do common initialization independent of player type
         this.init(el, config);
 
-        // Create HTML markup for the <video> element, populating it with
-        // sources from previous step. Set playback not supported error message.
+        // Populate the <video> element with sources from previous step.
+        // Set playback not supported error message.
         errorMessage = [
             gettext('This browser cannot play .mp4, .ogg, or .webm files.'),
             gettext('Try using a different browser, such as Google Chrome.')
         ].join('');
-        this.video.innerHTML = sourceList.join('') + errorMessage;
+        sourceFragment.appendChild(document.createTextNode(errorMessage));
+        this.video.textContent = '';
+        this.video.appendChild(sourceFragment);
 
         lastSource = this.videoEl.find('source').last();
         lastSource.on('error', this.showErrorMessage.bind(this));
